@@ -10,6 +10,11 @@
 <meta property="og:title" content="雷諾曼丨雪莉的芳療觀點">
 <meta property="og:description" content="兩個選項拿不定主意？用雷諾曼比較看看，也能單獨提問。">
 <meta property="og:url" content="https://sherry-aromatherapy.github.io/lenormand/">
+<meta property="og:image" content="https://sherry-aromatherapy.github.io/lenormand/link-preview.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="雷諾曼水彩牌卡：花園、鑰匙、星星">
+<meta name="twitter:card" content="summary_large_image">
 <link rel="icon" type="image/png" href="favicon.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@300;400;500;700;900&display=swap" rel="stylesheet">
@@ -324,6 +329,12 @@
     margin-right:3px;
   }
 
+  .line-row{width:100%; display:flex; flex-direction:column; align-items:center; gap:12px;}
+  .line-cards{
+    display:flex; flex-wrap:wrap; justify-content:center;
+    gap:14px 12px;
+    max-width:calc(var(--card-w) * 3 + 24px);
+  }
   .compare-row{
     width:100%;
     margin-bottom:20px;
@@ -560,7 +571,7 @@
 
   <div class="steps">
     <div class="s" data-step="1">問題與牌陣</div>
-    <div class="s" data-step="2">牌位意義</div>
+    <div class="s" data-step="2" style="display:none;">牌位意義</div>
     <div class="s" data-step="3">抽牌</div>
   </div>
 
@@ -600,7 +611,8 @@
         <div class="spread-opt compare-only" data-n="7" data-insight="1"><span class="num">7</span><span class="lb">A3+B3+洞見</span></div>
       </div>
     </div>
-    <button class="btn btn-primary" id="toStep2">下一步 · 設定牌位意義</button>
+    <button class="btn btn-primary" id="startDraw">開始抽牌</button>
+    <button class="btn btn-ghost" id="toStep2">自訂牌位意義（選填）</button>
     <button class="btn btn-ghost" id="openHistory">歷史紀錄</button>
   </div>
 
@@ -636,7 +648,7 @@
       <label class="field-label">或分別編輯每一格</label>
       <div id="posList"></div>
     </div>
-    <button class="btn btn-primary" id="toStep3">下一步 · 開始抽牌</button>
+    <button class="btn btn-primary" id="toStep3">開始抽牌</button>
     <button class="btn btn-ghost" id="backTo1">返回首頁</button>
   </div>
 
@@ -713,6 +725,10 @@ let state = {
 
 // ---------- Step nav ----------
 function showStep(step){
+  // 「牌位意義」只在使用者選擇自訂牌位時出現
+  if(step == 1) state.positions = [];
+  document.querySelector('.steps .s[data-step="2"]').style.display =
+    (step == 2 || (step == 3 && state.positions.length)) ? '' : 'none';
   document.querySelectorAll('.panel').forEach(p=>p.classList.remove('active'));
   document.getElementById('panel'+step).classList.add('active');
   document.querySelectorAll('.steps .s').forEach(s=>{
@@ -773,14 +789,24 @@ document.querySelectorAll('.spread-opt').forEach(el=>{
 });
 document.querySelector('.spread-opt[data-n="3"]:not(.compare-only)').classList.add('sel');
 
-document.getElementById('toStep2').addEventListener('click', ()=>{
+function readSetup(){
   state.question = document.getElementById('questionInput').value.trim();
   if(state.compareMode){
     state.labelA = document.getElementById('labelAInput').value.trim() || '選項 A';
     state.labelB = document.getElementById('labelBInput').value.trim() || '選項 B';
   }
+}
+
+document.getElementById('toStep2').addEventListener('click', ()=>{
+  readSetup();
   buildPosList();
   showStep(2);
+});
+
+document.getElementById('startDraw').addEventListener('click', ()=>{
+  readSetup();
+  state.positions = [];
+  goDraw();
 });
 
 // ---------- Step 2: position naming ----------
@@ -834,7 +860,7 @@ function escapeHtml(s){
   return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
 }
 
-document.getElementById('toStep3').addEventListener('click', ()=>{
+function goDraw(){
   let echo = state.question ? `「${escapeHtml(state.question)}」` : '（未輸入問題，直接抽牌觀察訊息）';
   if(state.compareMode){
     echo += `<br><span style="font-size:13px;">A：${escapeHtml(state.labelA)}　B：${escapeHtml(state.labelB)}</span>`;
@@ -842,7 +868,8 @@ document.getElementById('toStep3').addEventListener('click', ()=>{
   document.getElementById('questionEcho').innerHTML = echo;
   resetDrawUI();
   showStep(3);
-});
+}
+document.getElementById('toStep3').addEventListener('click', goDraw);
 
 // ---------- Step 3: draw ----------
 function resetDrawUI(){
@@ -905,13 +932,40 @@ function buildCompareCardWrap(card, label, tagClass){
   return wrap;
 }
 
+// 沒有設定牌位時：一整列牌連著排，不加位置標籤
+function buildLine(cards, tagText, tagClass){
+  const row = document.createElement('div');
+  row.className = 'line-row';
+  if(tagText){
+    const tag = document.createElement('div');
+    tag.className = `compare-tag ${tagClass}`;
+    tag.textContent = tagText;
+    row.appendChild(tag);
+  }
+  const line = document.createElement('div');
+  line.className = 'line-cards';
+  cards.forEach(c => line.appendChild(buildCard(c)));
+  row.appendChild(line);
+  return row;
+}
+
 function renderCards(){
   document.getElementById('deckStage').style.display = 'none';
   const wrap = document.getElementById('cardsWrap');
   wrap.style.display = 'flex';
   wrap.innerHTML = '';
 
-  if(state.compareMode){
+  if(!state.positions.length){
+    if(state.compareMode){
+      wrap.appendChild(buildLine(state.drawnA, state.labelA, 'a'));
+      wrap.appendChild(buildLine(state.drawnB, state.labelB, 'b'));
+      if(state.insightMode && state.insightCard){
+        wrap.appendChild(buildLine([state.insightCard], '洞見', 'insight'));
+      }
+    } else {
+      wrap.appendChild(buildLine(state.drawn));
+    }
+  } else if(state.compareMode){
     const pairCount = state.insightMode ? 3 : state.n;
     for(let i=0; i<pairCount; i++){
       const row = document.createElement('div');
@@ -983,7 +1037,7 @@ function formatDrawTime(d){
   return `${d.getFullYear()}/${pad(d.getMonth()+1)}/${pad(d.getDate())}（週${weekday}） ${pad(d.getHours())}:${pad(d.getMinutes())}`;
 }
 
-function recordToText(rec){
+function recordFacts(rec){
   const drawnAt = rec.drawnAt ? new Date(rec.drawnAt) : null;
   const spreadNames = {1:"單張",3:"三張",5:"五張",6:"六張",7:"七張",9:"九張"};
   let lines = [];
@@ -992,6 +1046,27 @@ function recordToText(rec){
   lines.push(`問題：${rec.question ? rec.question : '（未輸入問題）'}`);
   lines.push(`牌陣：${spreadNames[rec.n]}${rec.compareMode ? (rec.insightMode ? '（AB 比較，A3+B3+洞見）' : '（AB 比較）') : ''}`);
   lines.push('');
+  if(!rec.positions || !rec.positions.length){
+    const names = cards => cards.map(c => c.name.replace(/^\d+\s*/, ''));
+    const chain = cards => names(cards).join(' → ');
+    if(rec.compareMode){
+      const order = rec.n > 1 ? '（由左到右）' : '';
+      lines.push(`A｜${rec.labelA}${order}：${chain(rec.drawnA)}`);
+      lines.push(`B｜${rec.labelB}${order}：${chain(rec.drawnB)}`);
+      if(rec.insightMode && rec.insightCard) lines.push(`洞見：${chain([rec.insightCard])}`);
+    } else if(rec.n === 9){
+      const c = names(rec.drawn);
+      lines.push('九宮格排列（每排由左到右）');
+      lines.push(`上排：${c.slice(0,3).join('｜')}`);
+      lines.push(`中排：${c.slice(3,6).join('｜')}`);
+      lines.push(`下排：${c.slice(6,9).join('｜')}`);
+    } else if(rec.n === 1){
+      lines.push(`抽到的牌：${chain(rec.drawn)}`);
+    } else {
+      lines.push(`由左到右：${chain(rec.drawn)}`);
+    }
+    return lines.join('\n');
+  }
   if(rec.compareMode){
     lines.push(`A：${rec.labelA}　　B：${rec.labelB}`);
     lines.push('');
@@ -1011,6 +1086,23 @@ function recordToText(rec){
     });
   }
   return lines.join('\n');
+}
+
+// 複製文字＝抽牌結果＋給 AI 的解讀提醒
+function recordToText(rec){
+  const custom = rec.positions && rec.positions.length;
+  const single = rec.n === 1;
+  const read = custom
+    ? '請先從每張牌的雷諾曼牌義出發，再看它落在哪個牌位，最後把整組牌連起來讀。'
+    : single
+      ? '請先從這張牌的雷諾曼牌義出發來解讀。'
+      : '請先從每張牌的雷諾曼牌義出發，再把相鄰的牌連起來讀。這次沒有設定牌位，請不要自行加上「過去、現在、未來」等位置意義。';
+  return recordFacts(rec) + '\n\n' + [
+    '【給 AI 的解讀提醒】',
+    `1. ${read}`,
+    '2. 不要直接套用你對我的記憶或過往對話來理解這些牌，也不要用已知的事去挑選或調整牌義。',
+    '3. 牌義解讀完成後，才對照我的問題與你對我的了解；牌和我原本的想法不一樣時，請直接說出來。'
+  ].join('\n');
 }
 
 function snapshotState(){
