@@ -631,7 +631,8 @@
       <div id="historyDetail" style="display:none;">
         <pre class="history-text" id="historyText"></pre>
         <div class="pill-actions" style="margin-top:12px;">
-          <button class="btn-pill btn-pill-solid" id="historyCopy">複製這筆紀錄</button>
+          <button class="btn-pill btn-pill-solid" id="historyCopyAI">複製給 AI 解讀</button>
+          <button class="btn-pill" id="historyCopy">只複製結果</button>
           <button class="btn-pill" id="historyBackList">回到列表</button>
           <button class="btn-pill btn-pill-ghost" id="historyDelete">刪除這筆</button>
         </div>
@@ -674,7 +675,8 @@
 
     <div class="pill-actions" id="pillActions" style="display:none;">
       <button class="btn-pill" id="flipAllBtn">全部翻開</button>
-      <button class="btn-pill btn-pill-solid" id="copyResult">複製問題與抽牌結果</button>
+      <button class="btn-pill btn-pill-solid" id="copyForAI">複製給 AI 解讀</button>
+      <button class="btn-pill" id="copyResult">只複製結果</button>
       <button class="btn-pill btn-pill-ghost" id="backToSetup">返回首頁</button>
     </div>
 
@@ -1103,8 +1105,8 @@ function recordFacts(rec){
   return lines.join('\n');
 }
 
-// 複製文字＝抽牌結果＋給 AI 的解讀提醒
-function recordToText(rec){
+// 給 AI 的版本＝抽牌結果＋解讀提醒
+function recordForAI(rec){
   const custom = rec.positions && rec.positions.length;
   const single = rec.n === 1;
   const read = custom
@@ -1138,29 +1140,20 @@ function snapshotState(){
   };
 }
 
-function buildResultText(){
-  return recordToText(snapshotState());
-}
-
-function copyResultToClipboard(){
-  const text = buildResultText();
-  const btn = document.getElementById('copyResult');
-  const done = (ok)=>{
+function copyWithFeedback(text, btn, label){
+  const done = ok => {
     btn.textContent = ok ? '已複製 ✓' : '複製失敗，請長按選取';
     btn.classList.toggle('copied', ok);
-    setTimeout(()=>{
-      btn.textContent = '複製問題與抽牌結果';
-      btn.classList.remove('copied');
-    }, 1800);
+    setTimeout(()=>{ btn.textContent = label; btn.classList.remove('copied'); }, 1800);
   };
   if(navigator.clipboard && navigator.clipboard.writeText){
-    navigator.clipboard.writeText(text).then(()=>done(true)).catch(()=>{
-      fallbackCopy(text, done);
-    });
+    navigator.clipboard.writeText(text).then(()=>done(true)).catch(()=>fallbackCopy(text, done));
   } else {
     fallbackCopy(text, done);
   }
 }
+const LABEL_AI = '複製給 AI 解讀';
+const LABEL_RESULT = '只複製結果';
 
 function fallbackCopy(text, done){
   const area = document.getElementById('copyArea');
@@ -1179,7 +1172,12 @@ function fallbackCopy(text, done){
   area.style.top = '-9999px';
 }
 
-document.getElementById('copyResult').addEventListener('click', copyResultToClipboard);
+document.getElementById('copyForAI').addEventListener('click', e=>{
+  copyWithFeedback(recordForAI(snapshotState()), e.currentTarget, LABEL_AI);
+});
+document.getElementById('copyResult').addEventListener('click', e=>{
+  copyWithFeedback(recordFacts(snapshotState()), e.currentTarget, LABEL_RESULT);
+});
 
 document.getElementById('deckBack').addEventListener('click', drawCards);
 document.getElementById('redraw').addEventListener('click', ()=>{
@@ -1255,13 +1253,15 @@ function openHistoryDetail(id){
   const rec = loadHistory().find(r => r.id === id);
   if(!rec) return renderHistoryList();
   historyOpenId = id;
-  document.getElementById('historyText').textContent = recordToText(rec);
+  document.getElementById('historyText').textContent = recordFacts(rec);
   document.getElementById('historyList').style.display = 'none';
   document.getElementById('historyDetail').style.display = 'block';
   document.getElementById('historyClear').style.display = 'none';
-  const b = document.getElementById('historyCopy');
-  b.textContent = '複製這筆紀錄';
-  b.classList.remove('copied');
+  [['historyCopyAI', LABEL_AI], ['historyCopy', LABEL_RESULT]].forEach(([bid, label])=>{
+    const b = document.getElementById(bid);
+    b.textContent = label;
+    b.classList.remove('copied');
+  });
 }
 document.getElementById('openHistory').addEventListener('click', ()=>{
   renderHistoryList();
@@ -1282,19 +1282,13 @@ document.getElementById('historyClear').addEventListener('click', ()=>{
   updateHistoryCount();
   renderHistoryList();
 });
-document.getElementById('historyCopy').addEventListener('click', ()=>{
-  const text = document.getElementById('historyText').textContent;
-  const btn = document.getElementById('historyCopy');
-  const done = ok => {
-    btn.textContent = ok ? '已複製 ✓' : '複製失敗，請長按選取';
-    btn.classList.toggle('copied', ok);
-    setTimeout(()=>{ btn.textContent = '複製這筆紀錄'; btn.classList.remove('copied'); }, 1800);
-  };
-  if(navigator.clipboard && navigator.clipboard.writeText){
-    navigator.clipboard.writeText(text).then(()=>done(true)).catch(()=>fallbackCopy(text, done));
-  } else {
-    fallbackCopy(text, done);
-  }
+document.getElementById('historyCopyAI').addEventListener('click', e=>{
+  const rec = loadHistory().find(r => r.id === historyOpenId);
+  if(rec) copyWithFeedback(recordForAI(rec), e.currentTarget, LABEL_AI);
+});
+document.getElementById('historyCopy').addEventListener('click', e=>{
+  const rec = loadHistory().find(r => r.id === historyOpenId);
+  if(rec) copyWithFeedback(recordFacts(rec), e.currentTarget, LABEL_RESULT);
 });
 updateHistoryCount();
 </script>
