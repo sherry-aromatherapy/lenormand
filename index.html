@@ -706,6 +706,16 @@ const LENORMAND_NAMES = [
 
 const FULL_DECK = LENORMAND_NAMES.map(n => ({name:n}));
 
+// 公平洗牌（Fisher–Yates）：每張牌出現在每個位置的機會都相同
+function shuffle(arr){
+  const a = arr.slice();
+  for(let i=a.length-1; i>0; i--){
+    const j = Math.floor(Math.random()*(i+1));
+    [a[i],a[j]] = [a[j],a[i]];
+  }
+  return a;
+}
+
 // ---------- Default position labels per spread ----------
 const SPREAD_NAMES = {1:"單張",2:"兩張",3:"三張",4:"四張",5:"五張",6:"六張",7:"七張",8:"八張",9:"九張",10:"十張",11:"十一張",12:"十二張"};
 const numbered = n => Array.from({length:n}, (_,i) => `第 ${i+1} 張`);
@@ -900,17 +910,17 @@ function resetDrawUI(){
 
 function drawCards(){
   if(state.compareMode){
-    const shuffledA = [...FULL_DECK].sort(()=>Math.random()-0.5);
-    const shuffledB = [...FULL_DECK].sort(()=>Math.random()-0.5);
+    const shuffledA = shuffle(FULL_DECK);
+    const shuffledB = shuffle(FULL_DECK);
     const drawCount = state.insightMode ? 3 : state.n;
     state.drawnA = shuffledA.slice(0, drawCount);
     state.drawnB = shuffledB.slice(0, drawCount);
     if(state.insightMode){
-      const shuffledInsight = [...FULL_DECK].sort(()=>Math.random()-0.5);
+      const shuffledInsight = shuffle(FULL_DECK);
       state.insightCard = shuffledInsight[0];
     }
   } else {
-    const shuffled = [...FULL_DECK].sort(()=>Math.random()-0.5);
+    const shuffled = shuffle(FULL_DECK);
     state.drawn = shuffled.slice(0, state.n);
   }
   state.drawnAt = new Date();
